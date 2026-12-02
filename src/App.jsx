@@ -6,6 +6,7 @@ import { useStudy } from './hooks/useStudy';
 import { getAppTheme } from './theme/theme';
 import Layout from './components/Layout';
 import NotFoundPage from './pages/NotFoundPage';
+import DashboardPage from './pages/DashboardPage';
 
 function PlaceholderView({ title }) {
   const { state } = useStudy();
@@ -32,7 +33,7 @@ function AppRoutes() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Layout />}>
-            <Route index element={<PlaceholderView title="Dashboard Overview" />} />
+            <Route index element={<DashboardPage />} />
             <Route path="assignments" element={<PlaceholderView title="Assignments & Revision" />} />
             <Route path="modules" element={<PlaceholderView title="Academic Modules" />} />
             <Route path="settings" element={<PlaceholderView title="Settings & Data" />} />
