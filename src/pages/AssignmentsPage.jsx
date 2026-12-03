@@ -147,8 +147,7 @@ export default function AssignmentsPage() {
       {/* Filter Bar */}
       <Card>
         <CardContent>
-          <Grid container spacing={2} alignItems="center">
-            <Grid size={{ xs: 12, md: 3 }}>
+            <Grid container spacing={2} sx={{ alignItems: 'center' }}>            <Grid size={{ xs: 12, md: 3 }}>
               <TextField
                 label="Search tasks"
                 value={searchQuery}

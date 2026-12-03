@@ -35,7 +35,11 @@ export default function TaskItem({ task, module, onToggle, onEdit, onDelete }) {
           <Checkbox
             checked={task.completed}
             onChange={() => onToggle(task.id)}
-            inputProps={{ 'aria-label': `Mark "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}` }}
+            slotProps={{
+              input: {
+                'aria-label': `Mark "${task.title}" as ${task.completed ? 'incomplete' : 'complete'}`,
+              },
+            }}
             sx={{ mt: -0.5 }}
           />
 
@@ -60,7 +64,7 @@ export default function TaskItem({ task, module, onToggle, onEdit, onDelete }) {
                 {task.title}
               </Typography>
 
-              <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+              <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap' }} useFlexGap>
                 {module && (
                   <Chip
                     label={module.code}

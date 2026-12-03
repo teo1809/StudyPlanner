@@ -105,7 +105,17 @@
 9. Test responsive layouts, keyboard navigation, edge cases, and finalize `README.md`.
 
 ## 11. Changes During Development
-*(To be updated as implementation progresses if any architectural decisions change.)*
+- **Custom SVG Icons (`src/components/Icons.jsx`)**: Lightweight reusable `SvgIcon` wrappers were created in `src/components/Icons.jsx` instead of `@mui/icons-material` to avoid package/bundler resolution issues and keep the bundle lean.
+- **Separate Context Instance (`src/context/studyContextInstance.js`)**: Separated the React Context object from `StudyProvider` so Vite Fast Refresh and ESLint (`react-refresh/only-export-components`) run with zero warnings.
+- **Key-based Form Reset (`TaskFormDialog.jsx`)**: Initialised form state directly in `useState` and reset it via a dynamic `key` prop rather than calling `setState` synchronously inside `useEffect`.
+- **Theme Persistence (`preferences.themeMode`)**: Added Light/Dark theme persistence inside `StudyContext` and `localStorage`, wired to `getAppTheme(mode)`.
 
 ## 12. Completion Evidence
-*(Desktop and mobile screenshots plus final comparison to be added upon completion.)*
+### Screenshots
+- **Desktop Dashboard**: ![Desktop Dashboard](screenshots/desktop-dashboard.png)
+- **Assignments & Dark Theme**: ![Assignments Dark Mode](screenshots/assignments-dark.png)
+- **Mobile Responsive Navigation**: ![Mobile View](screenshots/mobile-view.png)
+
+### Plan vs. Final Result Comparison
+- **Matched Plan**: Delivered all 4 core routes (`/`, `/assignments`, `/modules`, `/settings`) plus the 404 page using React Router, `useReducer` + Context, `useLocalStorage`, and responsive Material UI components.
+- **Enhancements Beyond Initial Plan**: Added a live text search filter alongside module, priority, completion, and deadline filters on Assignments, plus one-click *Restore Demo Seed Data* and *Clear All Data* controls in Settings.
