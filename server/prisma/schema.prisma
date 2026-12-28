@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Priority {
+  High
+  Medium
+  Low
+}
+
+enum AssignmentType {
+  Assignment
+  Revision
+  ExamPrep
+  Lab
+}
+
+model Module {
+  id               String            @id @default(cuid())
+  code             String            @unique
+  title            String
+  credits          Int               @default(15)
+  color            String            @default("#3f51b5")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  assignments      Assignment[]
+  revisionSessions RevisionSession[]
+
+  @@map("modules")
+}
+
+model Assignment {
+  id               String            @id @default(cuid())
+  title            String
+  type             AssignmentType    @default(Assignment)
+  priority         Priority          @default(Medium)
+  dueDate          DateTime          @map("due_date") @db.Date
+  completed        Boolean           @default(false)
+  notes            String            @default("")
+  moduleId         String            @map("module_id")
+  module           Module            @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  revisionSessions RevisionSession[]
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  @@index([moduleId])
+  @@index([dueDate])
+  @@index([completed, dueDate])
+  @@map("assignments")
+}
+
+model RevisionSession {
+  id              String      @id @default(cuid())
+  topic           String
+  scheduledDate   DateTime    @map("scheduled_date") @db.Date
+  durationMinutes Int         @default(60) @map("duration_minutes")
+  completed       Boolean     @default(false)
+  notes           String      @default("")
+  moduleId        String      @map("module_id")
+  module          Module      @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  assignmentId    String?     @map("assignment_id")
+  assignment      Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@index([moduleId])
+  @@index([assignmentId])
+  @@index([scheduledDate])
+  @@map("revision_sessions")
+}
