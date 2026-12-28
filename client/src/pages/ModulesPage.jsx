@@ -34,13 +34,15 @@ const MODULE_COLORS = [
 ];
 
 export default function ModulesPage() {
-  const { state, dispatch } = useStudy();
+  const { state, addModule, updateModule, deleteModule } = useStudy();
   const { modules, tasks } = state;
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingModule, setEditingModule] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   // Controlled form state
   const [code, setCode] = useState('');
@@ -70,6 +72,7 @@ export default function ModulesPage() {
     setCredits('15');
     setColor(MODULE_COLORS[modules.length % MODULE_COLORS.length].value);
     setErrors({});
+    setFormError('');
     setDialogOpen(true);
   };
 
@@ -80,6 +83,7 @@ export default function ModulesPage() {
     setCredits(String(mod.credits ?? 15));
     setColor(mod.color || MODULE_COLORS[0].value);
     setErrors({});
+    setFormError('');
     setDialogOpen(true);
   };
 
@@ -116,7 +120,7 @@ export default function ModulesPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (!validate()) return;
 
@@ -130,21 +134,36 @@ export default function ModulesPage() {
       color,
     };
 
-    if (editingModule) {
-      dispatch({ type: 'UPDATE_MODULE', payload });
-      setToastMessage('Module updated.');
-    } else {
-      dispatch({ type: 'ADD_MODULE', payload });
-      setToastMessage('Module added.');
+    setSubmitting(true);
+    setFormError('');
+    try {
+      if (editingModule) {
+        await updateModule(payload);
+        setToastMessage('Module updated.');
+      } else {
+        await addModule(payload);
+        setToastMessage('Module added.');
+      }
+      setDialogOpen(false);
+    } catch (err) {
+      setFormError(err.message || 'Could not save module.');
+    } finally {
+      setSubmitting(false);
     }
-    setDialogOpen(false);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
-    dispatch({ type: 'DELETE_MODULE', payload: deleteTarget.id });
-    setDeleteTarget(null);
-    setToastMessage('Module and its linked tasks removed.');
+    setSubmitting(true);
+    try {
+      await deleteModule(deleteTarget.id);
+      setDeleteTarget(null);
+      setToastMessage('Module and its linked tasks removed.');
+    } catch (err) {
+      setToastMessage(err.message || 'Failed to delete module.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -278,11 +297,13 @@ export default function ModulesPage() {
       )}
 
       {/* Add / Edit Module Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="xs">
+      <Dialog open={dialogOpen} onClose={() => !submitting && setDialogOpen(false)} fullWidth maxWidth="xs">
         <form onSubmit={handleSubmit} noValidate>
           <DialogTitle>{editingModule ? 'Edit Module' : 'New Module'}</DialogTitle>
           <DialogContent dividers>
             <Stack spacing={2.5} sx={{ mt: 0.5 }}>
+              {formError && <Alert severity="error">{formError}</Alert>}
+
               <TextField
                 label="Module Code"
                 value={code}
@@ -320,7 +341,7 @@ export default function ModulesPage() {
                 }}
                 error={Boolean(errors.credits)}
                 helperText={errors.credits}
-                inputProps={{ min: 0, max: 120 }}
+                slotProps={{ htmlInput: { min: 0, max: 120 } }}
                 fullWidth
               />
 
@@ -356,18 +377,18 @@ export default function ModulesPage() {
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, py: 2 }}>
-            <Button onClick={() => setDialogOpen(false)} color="inherit">
+            <Button onClick={() => setDialogOpen(false)} color="inherit" disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" variant="contained">
-              {editingModule ? 'Save Changes' : 'Add Module'}
+            <Button type="submit" variant="contained" disabled={submitting}>
+              {submitting ? 'Saving...' : editingModule ? 'Save Changes' : 'Add Module'}
             </Button>
           </DialogActions>
         </form>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)}>
+      <Dialog open={Boolean(deleteTarget)} onClose={() => !submitting && setDeleteTarget(null)}>
         <DialogTitle>Delete Module {deleteTarget?.code}?</DialogTitle>
         <DialogContent>
           <DialogContentText>
@@ -377,11 +398,11 @@ export default function ModulesPage() {
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)} color="inherit">
+          <Button onClick={() => setDeleteTarget(null)} color="inherit" disabled={submitting}>
             Cancel
           </Button>
-          <Button onClick={handleConfirmDelete} color="error" variant="contained">
-            Delete Module
+          <Button onClick={handleConfirmDelete} color="error" variant="contained" disabled={submitting}>
+            {submitting ? 'Deleting...' : 'Delete Module'}
           </Button>
         </DialogActions>
       </Dialog>

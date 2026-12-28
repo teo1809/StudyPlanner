@@ -24,7 +24,7 @@ import TaskFormDialog from '../components/TaskFormDialog';
 import { AddIcon } from '../components/Icons';
 
 export default function AssignmentsPage() {
-  const { state, dispatch } = useStudy();
+  const { state, addTask, updateTask, toggleTask, deleteTask } = useStudy();
   const { tasks, modules } = state;
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +36,7 @@ export default function AssignmentsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   const moduleMap = useMemo(
@@ -98,25 +99,35 @@ export default function AssignmentsPage() {
     setFormOpen(true);
   };
 
-  const handleSaveTask = (taskPayload) => {
+  const handleSaveTask = async (taskPayload) => {
     if (taskPayload.id) {
-      dispatch({ type: 'UPDATE_TASK', payload: taskPayload });
+      await updateTask(taskPayload);
       setToastMessage('Task updated successfully.');
     } else {
-      dispatch({ type: 'ADD_TASK', payload: taskPayload });
+      await addTask(taskPayload);
       setToastMessage('New task added.');
     }
   };
 
-  const handleToggleTask = (id) => {
-    dispatch({ type: 'TOGGLE_TASK', payload: id });
+  const handleToggleTask = async (id) => {
+    try {
+      await toggleTask(id);
+    } catch (err) {
+      setToastMessage(err.message || 'Could not update task status.');
+    }
   };
 
-  const handleConfirmDelete = () => {
-    if (deleteId) {
-      dispatch({ type: 'DELETE_TASK', payload: deleteId });
+  const handleConfirmDelete = async () => {
+    if (!deleteId) return;
+    setDeleting(true);
+    try {
+      await deleteTask(deleteId);
       setDeleteId(null);
       setToastMessage('Task deleted.');
+    } catch (err) {
+      setToastMessage(err.message || 'Failed to delete task.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -147,7 +158,8 @@ export default function AssignmentsPage() {
       {/* Filter Bar */}
       <Card>
         <CardContent>
-            <Grid container spacing={2} sx={{ alignItems: 'center' }}>            <Grid size={{ xs: 12, md: 3 }}>
+          <Grid container spacing={2} sx={{ alignItems: 'center' }}>
+            <Grid size={{ xs: 12, md: 3 }}>
               <TextField
                 label="Search tasks"
                 value={searchQuery}
@@ -286,7 +298,7 @@ export default function AssignmentsPage() {
       />
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={Boolean(deleteId)} onClose={() => setDeleteId(null)}>
+      <Dialog open={Boolean(deleteId)} onClose={() => !deleting && setDeleteId(null)}>
         <DialogTitle>Delete Task?</DialogTitle>
         <DialogContent>
           <DialogContentText>
@@ -294,11 +306,11 @@ export default function AssignmentsPage() {
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteId(null)} color="inherit">
+          <Button onClick={() => setDeleteId(null)} color="inherit" disabled={deleting}>
             Cancel
           </Button>
-          <Button onClick={handleConfirmDelete} color="error" variant="contained">
-            Delete
+          <Button onClick={handleConfirmDelete} color="error" variant="contained" disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete'}
           </Button>
         </DialogActions>
       </Dialog>

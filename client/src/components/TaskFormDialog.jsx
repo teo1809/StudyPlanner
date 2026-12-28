@@ -21,6 +21,11 @@ const getTodayString = () => {
   return local.toISOString().split('T')[0];
 };
 
+const toDateInputValue = (value) => {
+  if (!value) return getTodayString();
+  return String(value).slice(0, 10);
+};
+
 export default function TaskFormDialog({ open, onClose, onSave, modules, initialTask = null }) {
   const isEditing = Boolean(initialTask);
 
@@ -29,11 +34,13 @@ export default function TaskFormDialog({ open, onClose, onSave, modules, initial
     moduleId: initialTask?.moduleId || modules[0]?.id || '',
     type: initialTask?.type || 'Assignment',
     priority: initialTask?.priority || 'Medium',
-    dueDate: initialTask?.dueDate || getTodayString(),
+    dueDate: toDateInputValue(initialTask?.dueDate),
     notes: initialTask?.notes || '',
   }));
 
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (field) => (event) => {
     const value = event.target.value;
@@ -63,24 +70,32 @@ export default function TaskFormDialog({ open, onClose, onSave, modules, initial
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (!validate()) return;
 
-    onSave({
-      ...(initialTask ? { id: initialTask.id, completed: initialTask.completed } : {}),
-      title: formData.title.trim(),
-      moduleId: formData.moduleId,
-      type: formData.type,
-      priority: formData.priority,
-      dueDate: formData.dueDate,
-      notes: formData.notes.trim(),
-    });
-    onClose();
+    setSubmitting(true);
+    setFormError('');
+    try {
+      await onSave({
+        ...(initialTask ? { id: initialTask.id, completed: initialTask.completed } : {}),
+        title: formData.title.trim(),
+        moduleId: formData.moduleId,
+        type: formData.type,
+        priority: formData.priority,
+        dueDate: formData.dueDate,
+        notes: formData.notes.trim(),
+      });
+      onClose();
+    } catch (err) {
+      setFormError(err.message || 'Could not save task.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={() => !submitting && onClose()} fullWidth maxWidth="sm">
       <form onSubmit={handleSubmit} noValidate>
         <DialogTitle>{isEditing ? 'Edit Task' : 'New Assignment or Revision Session'}</DialogTitle>
         <DialogContent dividers>
@@ -90,6 +105,8 @@ export default function TaskFormDialog({ open, onClose, onSave, modules, initial
             </Alert>
           ) : (
             <Stack spacing={2.5} sx={{ mt: 0.5 }}>
+              {formError && <Alert severity="error">{formError}</Alert>}
+
               <TextField
                 label="Title"
                 value={formData.title}
@@ -113,7 +130,7 @@ export default function TaskFormDialog({ open, onClose, onSave, modules, initial
               >
                 {modules.map((mod) => (
                   <MenuItem key={mod.id} value={mod.id}>
-                    {mod.code} — {mod.name}
+                    {mod.code} — {mod.title || mod.name}
                   </MenuItem>
                 ))}
               </TextField>
@@ -174,11 +191,15 @@ export default function TaskFormDialog({ open, onClose, onSave, modules, initial
         </DialogContent>
 
         <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={onClose} color="inherit">
+          <Button onClick={onClose} color="inherit" disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" variant="contained" disabled={modules.length === 0}>
-            {isEditing ? 'Save Changes' : 'Add Task'}
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={modules.length === 0 || submitting}
+          >
+            {submitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Add Task'}
           </Button>
         </DialogActions>
       </form>

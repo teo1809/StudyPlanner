@@ -19,31 +19,36 @@ import {
 import { useStudy } from '../hooks/useStudy';
 
 export default function SettingsPage() {
-  const { state, dispatch } = useStudy();
-  const { modules, tasks, preferences } = state;
+  const { state, setThemeMode, resetDemoData, clearAllData } = useStudy();
+  const { modules, tasks, revisionSessions = [], preferences } = state;
 
   const [confirmAction, setConfirmAction] = useState(null); // 'reset' | 'clear' | null
   const [toastMessage, setToastMessage] = useState('');
+  const [working, setWorking] = useState(false);
 
   const isDarkMode = preferences?.themeMode === 'dark';
 
   const handleToggleTheme = () => {
-    dispatch({
-      type: 'SET_THEME_MODE',
-      payload: isDarkMode ? 'light' : 'dark',
-    });
+    setThemeMode(isDarkMode ? 'light' : 'dark');
     setToastMessage(`Switched to ${isDarkMode ? 'Light' : 'Dark'} theme.`);
   };
 
-  const handleConfirmDataAction = () => {
-    if (confirmAction === 'reset') {
-      dispatch({ type: 'RESET_DEMO_DATA' });
-      setToastMessage('Sample academic data restored.');
-    } else if (confirmAction === 'clear') {
-      dispatch({ type: 'CLEAR_ALL_DATA' });
-      setToastMessage('All modules and tasks cleared.');
+  const handleConfirmDataAction = async () => {
+    setWorking(true);
+    try {
+      if (confirmAction === 'reset') {
+        await resetDemoData();
+        setToastMessage('Sample academic data restored in PostgreSQL.');
+      } else if (confirmAction === 'clear') {
+        await clearAllData();
+        setToastMessage('All modules, assignments, and sessions cleared.');
+      }
+      setConfirmAction(null);
+    } catch (err) {
+      setToastMessage(err.message || 'Operation failed.');
+    } finally {
+      setWorking(false);
     }
-    setConfirmAction(null);
   };
 
   return (
@@ -53,7 +58,7 @@ export default function SettingsPage() {
           Settings
         </Typography>
         <Typography color="text.secondary">
-          Customise appearance and manage your locally stored planner data.
+          Customise appearance and manage your PostgreSQL planner data.
         </Typography>
       </Box>
 
@@ -72,7 +77,7 @@ export default function SettingsPage() {
               <Switch
                 checked={isDarkMode}
                 onChange={handleToggleTheme}
-                inputProps={{ 'aria-label': 'Toggle dark mode' }}
+                slotProps={{ input: { 'aria-label': 'Toggle dark mode' } }}
               />
             }
             label={isDarkMode ? 'Dark Mode Enabled' : 'Light Mode Enabled'}
@@ -80,25 +85,31 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Local Data Management */}
+      {/* Database & Demo Data Management */}
       <Card>
         <CardContent>
           <Typography variant="h6" gutterBottom>
-            Local Storage & Demo Data
+            PostgreSQL Database & Demo Data
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            All modules, assignments, and settings are stored privately in your browser&apos;s{' '}
-            <code>localStorage</code> with no external server required. Currently storing{' '}
-            <strong>{modules.length}</strong> module(s) and <strong>{tasks.length}</strong> task(s).
+            All modules, assignments, and revision sessions are stored in your local PostgreSQL
+            database via the Express API. Currently storing <strong>{modules.length}</strong>{' '}
+            module(s), <strong>{tasks.length}</strong> assignment(s), and{' '}
+            <strong>{revisionSessions.length}</strong> revision session(s).
           </Typography>
 
           <Divider sx={{ my: 2 }} />
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <Button variant="outlined" onClick={() => setConfirmAction('reset')}>
+            <Button variant="outlined" onClick={() => setConfirmAction('reset')} disabled={working}>
               Restore Demo Seed Data
             </Button>
-            <Button variant="outlined" color="error" onClick={() => setConfirmAction('clear')}>
+            <Button
+              variant="outlined"
+              color="error"
+              onClick={() => setConfirmAction('clear')}
+              disabled={working}
+            >
               Clear All Data
             </Button>
           </Stack>
@@ -106,27 +117,28 @@ export default function SettingsPage() {
       </Card>
 
       {/* Confirmation Dialog */}
-      <Dialog open={Boolean(confirmAction)} onClose={() => setConfirmAction(null)}>
+      <Dialog open={Boolean(confirmAction)} onClose={() => !working && setConfirmAction(null)}>
         <DialogTitle>
           {confirmAction === 'reset' ? 'Restore Sample Data?' : 'Clear All Planner Data?'}
         </DialogTitle>
         <DialogContent>
           <DialogContentText>
             {confirmAction === 'reset'
-              ? 'This will replace your current modules and tasks with the original starter academic dataset.'
-              : 'This will permanently delete all modules and assignments from localStorage so you can start from an empty planner.'}
+              ? 'This will replace the current database records with the starter academic term dataset.'
+              : 'This will permanently delete all modules, assignments, and revision sessions from PostgreSQL so you can start from an empty planner.'}
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmAction(null)} color="inherit">
+          <Button onClick={() => setConfirmAction(null)} color="inherit" disabled={working}>
             Cancel
           </Button>
           <Button
             onClick={handleConfirmDataAction}
             color={confirmAction === 'clear' ? 'error' : 'primary'}
             variant="contained"
+            disabled={working}
           >
-            Confirm
+            {working ? 'Processing...' : 'Confirm'}
           </Button>
         </DialogActions>
       </Dialog>

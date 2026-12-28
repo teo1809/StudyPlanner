@@ -15,6 +15,7 @@ import {
   Typography,
   Alert,
   Container,
+  LinearProgress,
 } from '@mui/material';
 import {
   MenuIcon,
@@ -36,7 +37,7 @@ const navItems = [
 
 export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { storageError, clearStorageError } = useStudy();
+  const { loading, apiError, clearApiError } = useStudy();
   const location = useLocation();
 
   const handleDrawerToggle = () => {
@@ -111,6 +112,7 @@ export default function Layout() {
             {currentPage}
           </Typography>
         </Toolbar>
+        {loading && <LinearProgress />}
       </AppBar>
 
       <Box
@@ -118,7 +120,6 @@ export default function Layout() {
         sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}
         aria-label="Sidebar navigation"
       >
-        {/* Mobile Drawer */}
         <Drawer
           variant="temporary"
           open={mobileOpen}
@@ -132,7 +133,6 @@ export default function Layout() {
           {drawerContent}
         </Drawer>
 
-        {/* Desktop Drawer */}
         <Drawer
           variant="permanent"
           sx={{
@@ -155,9 +155,9 @@ export default function Layout() {
       >
         <Toolbar />
         <Container maxWidth="lg" disableGutters>
-          {storageError && (
-            <Alert severity="warning" onClose={clearStorageError} sx={{ mb: 3 }}>
-              {storageError}
+          {apiError && (
+            <Alert severity="error" onClose={clearApiError} sx={{ mb: 3 }}>
+              {apiError}
             </Alert>
           )}
           <Outlet />

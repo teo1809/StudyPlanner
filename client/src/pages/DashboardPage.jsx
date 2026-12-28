@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Box,
@@ -10,6 +10,7 @@ import {
   Button,
   Stack,
   Alert,
+  Snackbar,
 } from '@mui/material';
 import { useStudy } from '../hooks/useStudy';
 import { getDeadlineStatus } from '../utils/dateUtils';
@@ -24,8 +25,9 @@ import {
 } from '../components/Icons';
 
 export default function DashboardPage() {
-  const { state, dispatch } = useStudy();
+  const { state, toggleTask } = useStudy();
   const { tasks, modules } = state;
+  const [toastMessage, setToastMessage] = useState('');
 
   const stats = useMemo(() => {
     const total = tasks.length;
@@ -52,8 +54,12 @@ export default function DashboardPage() {
     return Object.fromEntries(modules.map((m) => [m.id, m]));
   }, [modules]);
 
-  const handleToggleTask = (id) => {
-    dispatch({ type: 'TOGGLE_TASK', payload: id });
+  const handleToggleTask = async (id) => {
+    try {
+      await toggleTask(id);
+    } catch (err) {
+      setToastMessage(err.message || 'Could not update task status.');
+    }
   };
 
   return (
@@ -186,12 +192,13 @@ export default function DashboardPage() {
                     const modDone = modTasks.filter((t) => t.completed).length;
                     const pct =
                       modTasks.length > 0 ? Math.round((modDone / modTasks.length) * 100) : 0;
+                    const displayTitle = mod.title || mod.name;
 
                     return (
                       <Box key={mod.id}>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                           <Typography variant="body2" fontWeight={600}>
-                            {mod.code} — {mod.name}
+                            {mod.code} — {displayTitle}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
                             {modDone}/{modTasks.length} ({pct}%)
@@ -200,7 +207,7 @@ export default function DashboardPage() {
                         <LinearProgress
                           variant="determinate"
                           value={pct}
-                          aria-label={`${mod.name} completion progress`}
+                          aria-label={`${displayTitle} completion progress`}
                           sx={{
                             height: 8,
                             borderRadius: 4,
@@ -218,6 +225,13 @@ export default function DashboardPage() {
           </Card>
         </Grid>
       </Grid>
+
+      <Snackbar
+        open={Boolean(toastMessage)}
+        autoHideDuration={3000}
+        onClose={() => setToastMessage('')}
+        message={toastMessage}
+      />
     </Box>
   );
 }
