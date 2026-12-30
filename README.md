@@ -1,55 +1,100 @@
 # Study Planner
 
-A personal academic dashboard built with React, Vite, React Router, and Material UI that helps university students organise modules, assignments, revision sessions, and deadlines in one local workspace.
+A full-stack academic dashboard built with **React 19 + Vite + Material UI** (`client/`), **Express 5 + Zod** (`server/`), and **PostgreSQL + Prisma 7** to help university students organise modules, assignments, revision sessions, and deadlines.
 
-## Purpose & Scope
+## Architecture (Monorepo)
 
-Students often track coursework deadlines, revision tasks, and module progress across scattered notes. **Study Planner** provides a focused, single-user academic planner running entirely in the browser with no external backend or authentication required. Sample academic data is loaded on first launch so the interface can be explored immediately, while all user changes persist automatically in `localStorage`.
+- **`client/`**: React 19 SPA with React Router, Material UI, `StudyContext` connected to `/api` via Vite dev proxy, and `localStorage` used strictly for UI preferences (`themeMode`).
+- **`server/`**: Express 5 REST API with Zod request validation, Prisma 7 PostgreSQL client (`@prisma/adapter-pg`), transactional updates, centralised error handling (`400`, `404`, `409`, `500`), and automated integration tests (`supertest` + `node:test`).
+- **`compose.yaml`**: Optional Docker Compose definition for running a local PostgreSQL database.
 
 ## Main Features
 
-- **Dashboard (`/`)**: Displays overall completion progress, summary counters (*Overdue*, *Due Soon*, *Upcoming*, *Completed*), and quick actions for tasks due within the next 7 days.
-- **Assignments & Revision (`/assignments`)**: Create, edit, complete, and delete tasks via a validated controlled form; filter work by search text, module, priority, completion state, or deadline status.
-- **Modules (`/modules`)**: Manage university courses with module codes, credit values, custom badge colours, and per-module completion progress bars.
-- **Settings (`/settings`)**: Switch between Light and Dark themes, inspect local storage counts, restore the initial sample dataset, or clear all data to test empty states.
-- **404 Not Found (`*`)**: Helpful fallback page with navigation back to the Dashboard.
+- **Dashboard (`/`)**: Overall completion progress, summary counters (*Overdue*, *Due Soon*, *Completed*, *Overall Progress*), urgent task queue, and per-module progress bars.
+- **Assignments & Revision (`/assignments`)**: Full CRUD via a validated controlled dialog, plus search and multi-criteria filtering (module, priority, completion, deadline status).
+- **Modules (`/modules`)**: Manage university courses with module codes, credits, badge colours, and completion progress bars.
+- **Settings (`/settings`)**: Toggle Light/Dark theme (persisted in `localStorage`), restore starter seed data in PostgreSQL, or clear all database records.
+- **404 Not Found (`*`)**: Fallback page with navigation back to the Dashboard.
 
-## Tech Stack & Architecture
+## REST API Endpoints
 
-- **React 19 + Vite**: Component-based UI with fast local development and production bundling.
-- **React Router (`react-router-dom`)**: Client-side routing across 5 routes (`/` , `/assignments`, `/modules`, `/settings`, and `*`).
-- **Material UI (`@mui/material`)**: Responsive layout with persistent desktop drawer, mobile navigation drawer, accessible labels, and dynamic light/dark theme.
-- **State Management**: `useReducer` + React Context (`StudyContext`) paired with a reusable `useLocalStorage` custom Hook for immutable updates and persistence.
-
-## Data Source
-- Starter Seed Data (src/data/seedData.js): Provides initial Year 3 modules and sample assignments/revision tasks with dates calculated relative to the current date.
-
-- Browser Persistence (localStorage): All modules, tasks, and theme preferences are stored under the key study_planner_data_v1.
+- **Modules:** `GET /api/modules`, `POST /api/modules`, `PUT /api/modules/:id`, `DELETE /api/modules/:id`
+- **Assignments:** `GET /api/assignments`, `GET /api/assignments/:id`, `POST /api/assignments`, `PUT /api/assignments/:id`, `PATCH /api/assignments/:id/toggle`, `DELETE /api/assignments/:id`
+- **Revision Sessions:** `GET /api/revision-sessions`, `POST /api/revision-sessions`, `PUT /api/revision-sessions/:id`, `PATCH /api/revision-sessions/:id/toggle`, `DELETE /api/revision-sessions/:id`
+- **Dashboard & Maintenance:** `GET /api/dashboard/summary`, `POST /api/dashboard/reset-demo`, `DELETE /api/dashboard/clear-all`
 
 ## Known Limitations
-- Single-device storage: Because data is saved in localStorage, tasks do not sync across different browsers or devices unless exported/recreated manually.
 
-- No calendar file export or notifications: Deadlines are highlighted visually inside the app (Overdue / Due Soon), without external .ics export or push notifications.
+- Single-user workspace without authentication.
+- No external `.ics` calendar export or push notifications (deadlines are highlighted visually inside the app).
+- Deleting a module permanently removes its linked assignments and revision sessions (after a confirmation prompt).
 
-- Cascading module deletion: Deleting a module permanently removes all assignments linked to that module (after a confirmation prompt).
+## Setup & Running Locally
 
-## Setup Instructions
+### Prerequisites
+- Node.js 20+
+- PostgreSQL 16+ (local Windows service or Docker via `compose.yaml`)
 
-1. Clone the repository and open the project folder:
-   git clone <your-repository-url>
-   cd StudyPlanner
+### 1. Database & Environment
+If using Docker for PostgreSQL:
+```powershell
+docker compose up -d
+```
 
-2. Install dependencies:
-   npm install
+Configure `server/.env` (copy from `server/.env.example` and adjust `DATABASE_URL` if needed):
+```powershell
+cd server
+copy .env.example .env
+```
 
-3. Start the development server:
-   npm run dev
+### 2. Backend Setup (`server/`)
+```powershell
+cd server
+npm install
+npm run prisma:generate
+npm run prisma:migrate
+npm run prisma:seed
+npm run dev
+```
+The API runs on `http://localhost:3000`.
 
-4. Open the local URL shown in the terminal (usually http://localhost:5173).
+### 3. Frontend Setup (`client/`)
+Open a second terminal:
+```powershell
+cd client
+npm install
+npm run dev
+```
+Open `http://localhost:5173` in your browser. Vite proxies `/api` requests to `http://localhost:3000`.
 
-## Available Scripts
+## Running Tests & Builds
 
-- `npm run dev` — Starts the Vite development server with hot module replacement.
-- `npm run build` — Creates an optimised production bundle in `dist/`.
-- `npm run preview` — Serves the production build locally for final verification.
-- `npm run lint` — Runs ESLint across the codebase to catch syntax and React Hook issues.
+- **API integration tests (`server/`):**
+  ```powershell
+  cd server
+  npm test
+  ```
+- **Client production build & lint (`client/`):**
+  ```powershell
+  cd client
+  npm run lint
+  npm run build
+  ```
+
+  ## Stopping Services & Resetting Development Data
+
+- **Stop client & server:** Press `Ctrl + C` in both running terminals.
+- **Stop PostgreSQL container (keeps data):**
+  ```powershell
+  docker compose stop
+  ```
+- **Remove container & network (keeps named volume):**
+  ```powershell
+  docker compose down
+  ```
+- **Reset demo data safely:** Use the **Restore Demo Seed Data** button on the **Settings (`/settings`)** page, or re-run the repeatable seed script:
+  ```powershell
+  cd server
+  npm run prisma:seed
+  ```
+*(Avoid `docker compose down -v` during normal work, as `-v` deletes the local database volume.)*

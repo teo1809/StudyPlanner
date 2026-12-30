@@ -119,3 +119,34 @@
 ### Plan vs. Final Result Comparison
 - **Matched Plan**: Delivered all 4 core routes (`/`, `/assignments`, `/modules`, `/settings`) plus the 404 page using React Router, `useReducer` + Context, `useLocalStorage`, and responsive Material UI components.
 - **Enhancements Beyond Initial Plan**: Added a live text search filter alongside module, priority, completion, and deadline filters on Assignments, plus one-click *Restore Demo Seed Data* and *Clear All Data* controls in Settings.
+
+## 13. Full-Stack Migration (PostgreSQL, Prisma 7 & Express 5)
+- **Monorepo Structure:** Reorganised the project into `client/` (React + Vite + MUI) and `server/` (Express 5 + Prisma 7 + Zod) with a root `compose.yaml` for PostgreSQL.
+- **Database Schema & Migrations:** Modelled `Module`, `Assignment`, and `RevisionSession` in PostgreSQL with Prisma migration `20261209162006_init_study_planner` and an idempotent seed script (`server/prisma/seed.js`).
+- **API Contract & Error Handling:** Implemented REST endpoints under `/api/modules`, `/api/assignments`, `/api/revision-sessions`, and `/api/dashboard` with Zod validation (`400`), missing-resource checks (`404`), duplicate-code conflict handling (`409`), and transactional toggle logic (`PATCH /api/assignments/:id/toggle` updates linked revision sessions).
+- **Frontend Integration:** Added `client/src/api/studyApi.js`, Vite `/api` proxy, and async `StudyContext` methods across all pages (`DashboardPage`, `AssignmentsPage`, `ModulesPage`, `SettingsPage`, `TaskFormDialog`, `Layout`). Only `preferences.themeMode` remains in `localStorage`.
+- **Automated Testing:** Added `server/tests/api.test.js` using `supertest` and `node:test` covering full CRUD, `400`/`404`/`409` responses, query filtering, and transactional updates.
+### API Contract Table
+
+| Method | Path | Input / Query | Success Response | Expected Errors |
+|---|---|---|---|---|
+| `GET` | `/api/health` | — | `200 OK` `{ status, timestamp }` | `500` |
+| `GET` | `/api/modules` | — | `200 OK` `{ data: Module[] }` | `500` |
+| `POST` | `/api/modules` | Body: `{ code, title, credits, color }` | `201 Created` `{ data: Module }` | `400` (Zod), `409` (duplicate code) |
+| `PUT` | `/api/modules/:id` | Param: `id`, Body: partial module | `200 OK` `{ data: Module }` | `400`, `404`, `409` |
+| `DELETE` | `/api/modules/:id` | Param: `id` | `204 No Content` | `400`, `404` |
+| `GET` | `/api/assignments` | Query: `search`, `moduleId`, `priority`, `completed`, `deadline`, `sortBy`, `order`, `page`, `limit` | `200 OK` `{ data: Assignment[], pagination }` | `400` (invalid query) |
+| `GET` | `/api/assignments/:id` | Param: `id` | `200 OK` `{ data: Assignment }` | `400`, `404` |
+| `POST` | `/api/assignments` | Body: `{ title, moduleId, type, priority, dueDate, completed?, notes? }` | `201 Created` `{ data: Assignment }` | `400` |
+| `PUT` | `/api/assignments/:id` | Param: `id`, Body: partial assignment | `200 OK` `{ data: Assignment }` | `400`, `404` |
+| `PATCH` | `/api/assignments/:id/toggle` | Param: `id` | `200 OK` `{ data: Assignment }` (updates linked revision sessions in a transaction) | `400`, `404` |
+| `DELETE` | `/api/assignments/:id` | Param: `id` | `204 No Content` | `400`, `404` |
+| `GET` | `/api/revision-sessions` | Query: `moduleId`, `assignmentId`, `completed`, `page`, `limit` | `200 OK` `{ data: RevisionSession[], pagination }` | `400` |
+| `GET` | `/api/revision-sessions/:id` | Param: `id` | `200 OK` `{ data: RevisionSession }` | `400`, `404` |
+| `POST` | `/api/revision-sessions` | Body: `{ topic, moduleId, assignmentId?, scheduledDate, durationMinutes?, completed?, notes? }` | `201 Created` `{ data: RevisionSession }` | `400` |
+| `PUT` | `/api/revision-sessions/:id` | Param: `id`, Body: partial session | `200 OK` `{ data: RevisionSession }` | `400`, `404` |
+| `PATCH` | `/api/revision-sessions/:id/toggle` | Param: `id` | `200 OK` `{ data: RevisionSession }` | `400`, `404` |
+| `DELETE` | `/api/revision-sessions/:id` | Param: `id` | `204 No Content` | `400`, `404` |
+| `GET` | `/api/dashboard/summary` | — | `200 OK` summary KPIs & module progress | `500` |
+| `POST` | `/api/dashboard/reset-demo` | — | `200 OK` restored demo dataset | `500` |
+| `DELETE` | `/api/dashboard/clear-all` | — | `200 OK` cleared database | `500` |
